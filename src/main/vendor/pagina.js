@@ -272,14 +272,17 @@
     return fecharPopups(popups) ? 'popup' : null;
   }
 
-  // Campos do código que o casino mandou por SMS; um código promocional nunca conta.
+  // Campos do número (o indicativo era «countryCode») e códigos promocionais nunca são o código por SMS.
+  const NAO_CODIGO = /promo|voucher|bonus|country|phone|dial|prefix|mobile|telemovel|telefone/i;
+
   function camposDoCodigoTelemovel(cfg) {
     const campos = [];
     for (const seletor of cfg?.campos || []) {
       let elementos = [];
       try { elementos = document.querySelectorAll(seletor); } catch (e) { continue; }
       for (const el of elementos) {
-        if (campos.includes(el) || /promo|voucher|bonus/i.test(`${el.name || ''} ${el.id || ''}`) || !isVisible(el)) continue;
+        const nome = `${el.name || ''} ${el.id || ''} ${el.getAttribute('data-qa') || ''}`;
+        if (campos.includes(el) || NAO_CODIGO.test(nome) || /^tel/i.test(el.getAttribute('autocomplete') || '') || !isVisible(el)) continue;
         campos.push(el);
       }
     }
@@ -287,7 +290,9 @@
   }
 
   // O ecrã do código: campos à vista e um texto a falar do telemóvel. null sem ele (o motor de caixa lê o primeiro frame não nulo).
+  // cfg.ecraNao: ecrãs parecidos que se fecham como popup (o «confirma o teu número» da Betclic).
   function pedidoDeCodigo(cfg) {
+    if (algumVisivel(cfg?.ecraNao || [])) return null;
     const campos = camposDoCodigoTelemovel(cfg);
     if (!campos.length) return null;
     const texto = semAcentos(textoDaPagina());
