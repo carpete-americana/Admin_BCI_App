@@ -90,6 +90,7 @@
       // Ecrã visto no site real a 2026-11-13: seis caixas sem botão, valida ao escrever o último dígito.
       codigoTelemovel: {
         ecra: 'bc-one-time-password',
+        ecraNao: ['button[data-qa="cancel_phone-confirmation_button"]', 'button[data-qa="validate_phone-confirmation_button"]'],
         campos: ['input[data-qa="input-code-digit"]', 'input[autocomplete="one-time-code"]', 'input[data-qa*="otp" i]', 'input[data-qa*="code" i]', 'input[data-qa*="sms" i]',
           'input[name*="otp" i]', 'input[id*="otp" i]', 'input[name*="code" i]', 'input[id*="code" i]', 'input[data-qa*="pin" i]'],
         textos: ['sms', 'telemóvel', 'telemovel', 'mensagem'],
