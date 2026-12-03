@@ -13,13 +13,17 @@ const { verificarConta } = require('./verificacao');
 
 // Cabe o login, dois pedidos de código ao dono da conta (5 min cada) e o caixa.
 const TEMPO_MAX_REAL_MS = 20 * 60 * 1000;
+// Verificação ao vivo: login, 20 min do dono e a confirmação, abaixo dos 30 min de lease da tarefa.
+const TEMPO_MAX_AO_VIVO_MS = 28 * 60 * 1000;
+const ESPERA_DONO_MS = 20 * 60 * 1000;
+const INTERVALO_DONO_MS = 5000;
 // O servidor só aceita a resposta do dono nos 6 minutos a seguir ao pedido.
 const ESPERA_CODIGO_MS = 5 * 60 * 1000;
 const INTERVALO_CODIGO_MS = 4000;
 // O logout no fim não pode prender o PC; se não acabar, a tarefa seguinte termina a sessão antes de entrar.
 const TEMPO_MAX_SAIR_MS = 45 * 1000;
 // Estimativa do que falta em cada passo, para o painel; o limite duro é o tempo máximo.
-const RESTANTE_SEG = { 'a-entrar': 120, 'a-abrir': 75, 'a-ler-saldo': 60, 'a-preencher': 40, 'a-levantar': 20, 'a-esperar-codigo': ESPERA_CODIGO_MS / 1000 };
+const RESTANTE_SEG = { 'a-entrar': 120, 'a-abrir': 75, 'a-ler-saldo': 60, 'a-preencher': 40, 'a-levantar': 20, 'a-esperar-codigo': ESPERA_CODIGO_MS / 1000, 'a-esperar-dono': ESPERA_DONO_MS / 1000, 'a-confirmar': 75 };
 const ESTADOS = ['feita', 'ensaio', 'saltada', 'falhada', 'verificar'];
 
 // Só os 4 últimos dígitos do IBAN saem da app.
@@ -120,16 +124,36 @@ function criarExecutorReal({ api, raiz, criarJanela, levantar, depositar, verifi
       }
       return null;
     };
+    // Ao vivo: o link vai para o dono e o PC pergunta à API se ele já carregou em «Já terminei».
+    const aoVivo = leVerificacao && tarefa.parametros?.aoVivo === true ? {
+      entregarLink: async (link) => {
+        if (desistir()) return false;
+        try { return (await api.post(`${base}/verificacao/link`, { link })).status === 200; } catch (e) { return false; }
+      },
+      esperarDono: async () => {
+        for (let i = 0; i < ESPERA_DONO_MS / INTERVALO_DONO_MS; i++) {
+          await esperar(INTERVALO_DONO_MS);
+          if (desistir()) return 'parar';
+          let r;
+          try { r = await api.get(`${base}/verificacao/dono`); } catch (e) { continue; }
+          // A tarefa já não é deste PC (expirou, foi cancelada): não há dono à espera.
+          if (r.status >= 400 && r.status < 500 && r.status !== 429) return 'parar';
+          const d = r.corpo?.result?.data ?? r.corpo?.data;
+          if (d?.estado === 'terminou' || d?.estado === 'parar') return d.estado;
+        }
+        return 'tempo';
+      }
+    } : null;
     let r;
     let acabou = false;
     try {
       janela = await criarJanela(casino, { hostsExtra: hostsExtraDe(casino, tipo) });
       const limite = new Promise((resolve) => {
-        temporizador = setTimeoutFn(() => resolve({ estado: 'verificar', fase: 'tempo', motivo: 'Passou o tempo máximo — vê no casino se ficou feito' }), TEMPO_MAX_REAL_MS);
+        temporizador = setTimeoutFn(() => resolve({ estado: 'verificar', fase: 'tempo', motivo: 'Passou o tempo máximo — vê no casino se ficou feito' }), aoVivo ? TEMPO_MAX_AO_VIVO_MS : TEMPO_MAX_REAL_MS);
       });
       const motor = motorDoTipo(janela.driver, {
         casino, fluxo: dados.fluxo ?? null, credencial, parametros: tarefa.parametros || {}, ensaio: !!tarefa.parametros?.ensaio,
-        deveParar: () => ctx.deveParar?.() === true, pedirCodigo
+        deveParar: () => ctx.deveParar?.() === true, pedirCodigo, aoVivo
       }, async (passo) => {
         if (!terminado) await io.progresso?.(passo, RESTANTE_SEG[passo] ?? 60);
       });
@@ -156,4 +180,4 @@ function criarExecutorReal({ api, raiz, criarJanela, levantar, depositar, verifi
   };
 }
 
-module.exports = { criarExecutorReal, TEMPO_MAX_REAL_MS, ESPERA_CODIGO_MS };
+module.exports = { criarExecutorReal, TEMPO_MAX_REAL_MS, TEMPO_MAX_AO_VIVO_MS, ESPERA_CODIGO_MS, ESPERA_DONO_MS };

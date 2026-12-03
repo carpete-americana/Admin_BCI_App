@@ -702,6 +702,7 @@
   /**
    * Estado da verificação (KYC) sem abrir o formulário: ecrãs de cfg.ecras primeiro, depois o src do iframe.
    * { estado: 'precisa', link } | { estado: 'feita'|'em-analise'|'recusada', motivo? } | { estado: null }; o ecrã expirado só junta expirado: true.
+   * semFormulario: true quando a página da verificação carregou (cfg.pagina) e não há formulário nenhum; quem lê decide o que vale.
    */
   function lerVerificacao(cfg) {
     const ecras = cfg.ecras || {};
@@ -723,7 +724,11 @@
     let iframe = null;
     try { iframe = document.querySelector(cfg.iframe); } catch (e) { /* seletor inválido */ }
     const link = iframe?.getAttribute('src') || '';
-    return LINK_VERIFICACAO.test(link) ? { estado: 'precisa', link, ...expirado } : { estado: null, ...expirado };
+    if (LINK_VERIFICACAO.test(link)) return { estado: 'precisa', link, ...expirado };
+    let carregada = false;
+    try { carregada = !!(cfg.pagina && document.querySelector(cfg.pagina)); } catch (e) { /* seletor inválido */ }
+    const semFormulario = carregada && !iframe && !document.querySelector('iframe[src*="kycaid"]') ? { semFormulario: true } : {};
+    return { estado: null, ...expirado, ...semFormulario };
   }
 
   const botaoDeDeposito = botaoDoCaixa;

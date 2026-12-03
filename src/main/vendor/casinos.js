@@ -253,6 +253,8 @@
       // Só se lê o src do iframe, com o host bloqueado: o formulário nunca carrega. ecras (feita, em-analise, recusada, expirado) quando se virem.
       verificacao: {
         url: 'https://www.lebull.pt/profile/kyc',
+        // O menu «Verificação» ativo: a página carregou. A LeBull só mostra o iframe enquanto a conta não tem estado de KYC.
+        pagina: 'a[aria-current="page"][href$="/profile/kyc"]',
         iframe: 'iframe[src^="https://forms.kycaid.com/"]',
         bloquear: ['forms.kycaid.com'],
         // Só a conta verificada foi vista (2026-11-16); em análise, recusada e expirado ainda faltam.
